@@ -1,0 +1,62 @@
+import 'package:material_ui/material_ui.dart';
+import 'package:just_audio/just_audio.dart';
+
+import './fa_buttons.dart';
+import './model.dart';
+import './resource.dart';
+import '../../util/widgets.dart' show ThumbnailImage;
+
+class HomeView extends StatelessWidget {
+  final HomeViewModel model;
+  const new({super.key, required this.model});
+
+  @override
+  Widget build(BuildContext context) {
+    final selectedColor = Theme.of(context).colorScheme.onPrimaryContainer;
+    final selectedTileColor = Theme.of(context).colorScheme.primaryContainer
+        .withAlpha(150);
+    return Scaffold(
+      appBar: AppBar(),
+      body: ListenableBuilder(
+        listenable: model,
+        builder: (context, _) {
+          return ListView.builder(
+            padding: EdgeInsets.symmetric(horizontal: 8.0),
+            itemCount: model.resourceCount,
+            itemBuilder: (context, index) {
+              final item = model.resources.elementAt(index);
+              final currentItem = model.currentResourceId == item.resourceId;
+              return ListTile(
+                onLongPress: () => showDialog(
+                  context: context,
+                  fullscreenDialog: true,
+                  builder: (context) =>
+                      ResourceDialog(model: model, resource: item),
+                ),
+                onTap: () => model.playResource(item),
+                leading: ThumbnailImage(item.image, width: 60, height: 60),
+                title: Text(item.title),
+                subtitle: Text(item.author),
+                selected: currentItem,
+                selectedColor: selectedColor,
+                selectedTileColor: selectedTileColor,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(12),
+                ),
+              );
+            },
+          );
+        },
+      ),
+      floatingActionButton: ListenableBuilder(
+        listenable: model,
+        builder: (context, _) {
+          return model.processingState == ProcessingState.idle
+              ? SourceSelector(servers: model.servers)
+              : AudioControl(model: model);
+        },
+      ),
+      floatingActionButtonLocation: FloatingActionButtonLocation.centerFloat,
+    );
+  }
+}

@@ -1,0 +1,188 @@
+import 'dart:async';
+
+import 'package:flutter/foundation.dart';
+import 'package:just_audio/just_audio.dart';
+import 'package:just_audio_background/just_audio_background.dart';
+import 'package:libro/data/repository/resource.dart';
+import 'package:logging/logging.dart';
+
+import '../../data/service/local/sqlite.dart';
+import '../../model/resource.dart' show Resource;
+import '../../model/webdav.dart';
+
+class HomeViewModel extends ChangeNotifier {
+  HomeViewModel({required this._resourceRepo}) {
+    _init();
+  }
+  final ResourceRepository _resourceRepo;
+
+  final _logger = Logger("HomeViewModel");
+  final _player = AudioPlayer();
+  String _error = '';
+  bool _loading = false;
+  String _downloading = '';
+
+  StreamSubscription? _subPlayerState;
+  // StreamSubscription? _subCurrentIndex;
+  StreamSubscription? _subSequenceState;
+
+  final _resources = <Resource>[];
+  final _servers = <WebDavServer>[];
+
+  int get resourceCount => _resources.length;
+  List<Resource> get resources => _resources;
+  List<WebDavServer> get servers => _servers;
+
+  int? get currentItemIndex => _player.currentIndex;
+  String? get currentResourceId => _player.sequence.isNotEmpty
+      ? (_player.sequence.elementAt(_player.currentIndex ?? 0).tag as MediaItem)
+            .extras!['resourceId']
+      : null;
+  int get bookmarkItemIndex => 0;
+
+  String get error => _error;
+  String get downloading => _downloading;
+
+  bool get playing => _player.playing;
+  Duration? get duration => _player.duration;
+  ProcessingState get processingState => _player.processingState;
+  Stream<Duration> get positionStream => _player.positionStream;
+
+  Future<void> _init() async {
+    _subPlayerState = _player.playerStateStream.listen((event) {
+      _logger.fine('playing: ${event.playing}');
+      _logger.fine('process: ${event.processingState}');
+      if (event.playing) {
+        switch (event.processingState) {
+          case ProcessingState.idle:
+            break;
+          case ProcessingState.buffering:
+            break;
+          case ProcessingState.loading:
+            break;
+          case ProcessingState.ready:
+            // 4. start playing
+            break;
+          case ProcessingState.completed:
+            break;
+        }
+      } else {
+        switch (event.processingState) {
+          case ProcessingState.idle:
+            // 1. initial state
+            break;
+          case ProcessingState.buffering:
+            break;
+          case ProcessingState.loading:
+            // 2. loading source
+            break;
+          case ProcessingState.ready:
+            // 3. source ready
+            // 5. paused
+            break;
+          case ProcessingState.completed:
+            break;
+        }
+      }
+    });
+    // _subCurrentIndex = _player.currentIndexStream.listen((event) {
+    //   _logger.fine('currentIndex:$event');
+    //   notifyListeners();
+    // });
+    _subSequenceState = _player.sequenceStateStream.listen((event) {
+      _logger.fine('sequenceState:${event.currentIndex}');
+      // _logger.fine('currentIndex:${event.currentIndex}');
+      // _logger.fine('currentSource:${event.currentSource}');
+      // event.effectiveSequence;
+      notifyListeners();
+    });
+  }
+
+  @override
+  void dispose() {
+    super.dispose();
+    _player.dispose();
+    _subPlayerState?.cancel();
+    // _subCurrentIndex?.cancel();
+    _subSequenceState?.cancel();
+  }
+
+  Future<void> load() async {
+    _resources.clear();
+    _resources.addAll(await _resourceRepo.getResources());
+    // _logger.info('resources: $_resources');
+    _servers.clear();
+    _servers.addAll(await _resourceRepo.getServers());
+    // _logger.info('servers: $_servers');
+    notifyListeners();
+  }
+
+  Future deleteResource(Resource resource) async {
+    try {
+      await _resourceRepo.deleteResource(resource.resourceId);
+      await resource.deleteDirectory();
+      _resources.removeWhere((e) => e.resourceId == resource.resourceId);
+      notifyListeners();
+    } on Exception catch (e) {
+      _error = e.toString();
+      _logger.warning(_error);
+      notifyListeners();
+    }
+  }
+
+  Future downloadMedia(Resource resource) async {
+    try {
+      _downloading = resource.resourceId;
+      notifyListeners();
+      await resource.downloadMedia();
+      _downloading = '';
+      load();
+    } on Exception catch (e) {
+      _error = e.toString();
+      _logger.warning(e.toString);
+      _downloading = '';
+      notifyListeners();
+    }
+  }
+
+  Future playResource(Resource resource, {int? index}) async {
+    // play or pause
+    // _logger.fine('resource: $resource, index:$index');
+    // _logger.fine('current: $currentResourceId, $currentItemIndex');
+
+    index =
+        index ??
+        (resource.resourceId == currentResourceId
+            ? (currentItemIndex ?? 0)
+            : 0);
+
+    // currently playing the same resource
+    if (currentResourceId == resource.resourceId) {
+      // current playing the same item
+      if (currentItemIndex == index) {
+        // toggle play and pause
+        _player.playing ? await _player.pause() : await _player.play();
+      } else {
+        // different item selected
+        await _player.seek(Duration.zero, index: index);
+        await _player.play();
+      }
+    } else {
+      // new resource selected
+      await _player.stop();
+      final sources = await resource.getAudioSource();
+      // set initial index
+      await _player.setAudioSources(sources, initialIndex: index);
+      await _player.play();
+    }
+  }
+
+  Future seek(Duration duration) async => await _player.seek(duration);
+  Future seekToStart() async => await _player.seek(Duration.zero);
+  Future seekToEnd() async => await _player.seek(_player.duration);
+  Future forward(int seconds) async =>
+      await _player.seek(_player.position + Duration(seconds: seconds));
+  Future playPause() async =>
+      _player.playing ? await _player.pause() : await _player.play();
+  Future stop() async => await _player.stop();
+}
