@@ -1,4 +1,3 @@
 # Issues
 
-* Thumbnail reload when restart ?
-* Go Router builds multiple times
+* DavSettingsViewModel has to be ChangeNotifier to display error

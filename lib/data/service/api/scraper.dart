@@ -5,17 +5,9 @@ import 'package:html/parser.dart' show parse;
 import 'package:logging/logging.dart';
 import 'package:uuid/uuid.dart' show Uuid, Namespace;
 
+import '../../../model/exception.dart' show NetworkException;
 import '../../../model/resource.dart';
 import '../../../util/helpers.dart';
-
-enum WebScraperExCause { parse, http }
-
-class WebScraperException implements Exception {
-  WebScraperException(this.cause, {this.statusCode, this.details});
-  WebScraperExCause cause;
-  int? statusCode;
-  String? details;
-}
 
 class WebScraper {
   WebScraper._internal();
@@ -32,12 +24,13 @@ class WebScraper {
       if (res.statusCode == 200) {
         return await _decodeHTML(res.body, url);
       }
-      throw WebScraperException(
-        WebScraperExCause.http,
+      throw NetworkException(
+        'scrap received unexpected statusCode',
         statusCode: res.statusCode,
-        details: res.body,
+        extra: {'response': res.body},
       );
-    } on Exception {
+    } on Exception catch (e) {
+      _logger.severe('scrap failed: $e');
       rethrow;
     }
   }
@@ -234,14 +227,11 @@ class WebScraper {
             duration = null;
             // map must be defined inside
             final info = <String, dynamic>{};
-            // logDebug('row: ${tr.text}');
             final tds = tr.getElementsByTagName('td');
             for (final td in tds) {
               final atag = td.querySelector('a');
-              // logDebug('atag: ${atag?.text}');
               if (atag == null) {
                 // duration (comes first) or language
-                // logDebug('duation: ${td.text}');
                 duration ??= _iso8601TimeToSeconds(td.text);
               } else if (atag.className == 'play-btn') {
                 // uri first candidate
@@ -328,7 +318,6 @@ class WebScraper {
         imageUrl = 'https://legamus.eu${imageUrl.trim()}';
       }
 
-      // int? duration;
       final items = <ResourceItem>[];
 
       // audio page url
@@ -340,10 +329,9 @@ class WebScraper {
         if (res.statusCode == 200) {
           final audioPage = parse(res.body);
           final rows = audioPage.querySelectorAll('#player_table tr');
-          // logDebug('rows: $rows');
+
           int index = 0;
           for (final row in rows) {
-            // logDebug('row: $row');
             final titleRow = row.querySelector('.section span')?.innerHtml;
             if (titleRow != null) {
               final uri =
@@ -387,10 +375,7 @@ class WebScraper {
     if (resource != null) {
       return resource;
     }
-    throw WebScraperException(
-      WebScraperExCause.parse,
-      details: 'unknown site: failed to parse HTML',
-    );
+    throw Exception('_decodeHTML failed: unknown xml or site');
   }
 
   int? _iso8601TimeToSeconds(String? timeString) {
@@ -407,7 +392,6 @@ class WebScraper {
             (int.tryParse(times[0]) ?? 0) * 60 + (int.tryParse(times[1]) ?? 0);
       }
     }
-    // logDebug('iso8601time to seconds:$timeString => $result');
     return result;
   }
 
@@ -417,28 +401,6 @@ class WebScraper {
     if (timeString != null && timeString.isNotEmpty) {
       result = int.tryParse(timeString.substring(4, timeString.length - 1));
     }
-    // logDebug('custom time to seconds:$timeString => $result');
     return result;
   }
-
-  // ContentType? _getMediaTypeFromUri(String? uri) {
-  //   if (uri != null) {
-  //     final ext = uri.split('?')[0].split('.').reversed.elementAt(0);
-  //     _logger.fine('uri:$uri, extention: $ext');
-  //     if (['pdf', 'epub'].contains(ext)) {
-  //       return ContentType('application', ext);
-  //     } else if (['aac', 'm4a', 'm4b', 'mp3', 'ogg', 'wav', 'weba']
-  //         .contains(ext)) {
-  //       return ContentType('audio', ext);
-  //     } else if (['bmp', 'gif', 'jpeg', 'jpg', 'png', 'svg', 'webp']
-  //         .contains(ext)) {
-  //       return ContentType('image', ext);
-  //     } else if (['mp4', 'mpeg', 'webm'].contains(ext)) {
-  //       return ContentType('video', ext);
-  //     } else if (['html', 'txt'].contains(ext)) {
-  //       return ContentType('text', ext);
-  //     }
-  //   }
-  //   return null;
-  // }
 }

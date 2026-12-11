@@ -9,46 +9,74 @@ class DavBrowserView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(
-        leading: IconButton(
-          icon: Icon(Icons.arrow_back_ios_new_rounded),
-          onPressed: () => context.pop(),
-        ),
-        title: ListenableBuilder(
-          listenable: model,
-          builder: (context, _) {
-            return Text(model.server?.title ?? 'server unknown');
-          },
-        ),
-        actions: [
-          IconButton(
-            onPressed: () => context.push(
-              Uri(
-                path: "/dav_settings",
-                queryParameters: {
-                  'serverId': model.server?.id.toString() ?? '',
-                },
-              ).toString(),
+    return ListenableBuilder(
+      listenable: model,
+      builder: (context, _) {
+        return Scaffold(
+          appBar: AppBar(
+            leading: IconButton(
+              icon: Icon(Icons.arrow_back_ios_new_rounded),
+              onPressed: () => context.pop(),
             ),
-            icon: Icon(Icons.settings_rounded),
+            title: Text(model.server?.title ?? '...loading'),
+            actions: [
+              IconButton(
+                onPressed: model.canDownload
+                    ? () => model.downloadMedia()
+                    : null,
+                icon: Icon(Icons.download_rounded),
+              ),
+              IconButton(
+                onPressed: () => context.push(
+                  Uri(
+                    path: "/dav_settings",
+                    queryParameters: {
+                      'serverId': model.server?.id.toString() ?? '',
+                    },
+                  ).toString(),
+                ),
+                icon: Icon(Icons.settings_rounded),
+              ),
+            ],
           ),
-        ],
-      ),
-      body: ListenableBuilder(
-        listenable: model,
-        builder: (context, _) {
-          return ListView.builder(
+          body: ListView.builder(
             padding: EdgeInsets.symmetric(horizontal: 16, vertical: 8),
             itemCount: model.items.length,
             itemBuilder: (context, index) {
               final item = model.items.elementAt(index);
-
-              return InkWell(onTap: () {}, child: Text(item.toString()));
+              return item.type == DavBrowserItemType.root
+                  ? SizedBox()
+                  : InkWell(
+                      onTap: () => model.onTapItem(item),
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(
+                          vertical: 6.0,
+                          horizontal: 8.0,
+                        ),
+                        child: Row(
+                          spacing: 8.0,
+                          children: [
+                            Icon(model.getIcon(item)),
+                            Expanded(
+                              child: Text(
+                                item.title,
+                                style: TextStyle(
+                                  fontSize: 16.0,
+                                  color: Theme.of(context)
+                                      .colorScheme
+                                      .onPrimaryContainer,
+                                ),
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    );
             },
-          );
-        },
-      ),
+          ),
+        );
+      },
     );
   }
 }

@@ -210,113 +210,6 @@ class WebDavAuth {
     expiresAt =
         DateTime.now().millisecondsSinceEpoch ~/ 1000 + (res.expiresIn ?? 0);
   }
-  /*
-  Future<Map<String, String>> getHeaders() async {
-    final oauth = OAuthService();
-
-    if (method == AuthMethod.basic) {
-      // basic auth
-      final credential = '$username:$password';
-      final encoded = base64Encode(utf8.encode(credential));
-      return {"Authorization": "Basic $encoded"};
-    } else if (method == AuthMethod.arkiv) {
-      // oauth bearer token
-      if (issuer == null) {
-        throw Exception('issuer is not specified');
-      }
-      // check endpoints
-      if (extra == null ||
-          [
-            "authEp",
-            "parEp",
-            "tokenEp",
-          ].any((key) => extra?.containsKey(key) == false)) {
-        print('need to fetch endpoints');
-        // get endpoint urls from well-known
-        final cnf = await oauth.fetchWellKnown(issuer!);
-        if (cnf != null) {
-          extra = {
-            "authEp": cnf["authorization_endpoint"],
-            "parEp": cnf["pushed_authorization_request_endpoint"],
-            "tokenEp": cnf["token_endpoint"],
-          };
-        } else {
-          throw Exception('failed to fetch endpoints');
-        }
-      }
-
-      // validate access token
-      if (accessToken == null) {
-        print('accessToken not exists');
-        // get Pushed Authorization Request Response
-        final par = await oauth.pushedAuthRequest(this);
-        // request authorization code
-        final codeGrantResp = await appRouter.push(
-          Uri(
-            path: '/oauth',
-            queryParameters: {
-              // url encoded with params
-              'url': Uri.parse(extra!['authEp'])
-                  .replace(
-                    queryParameters: {
-                      // "response_type": "code",
-                      "client_id": clientId,
-                      "request_uri": par.requestUri,
-                      // "scope": scope,
-                      // "audience": audience,
-                      "state": par.nonce,
-                    },
-                  )
-                  .toString(),
-              // with redirect url to catch the response
-              "redirectUrl": redirectUrl,
-            },
-          ).toString(),
-        );
-        if (codeGrantResp is! Map || !codeGrantResp.containsKey(("code"))) {
-          throw Exception('auth code grant failed:$codeGrantResp');
-        }
-        _logger.fine('codeGrantResp:${codeGrantResp.toString()}');
-        // retrieve authorization code
-        final authCode = codeGrantResp["code"];
-        // exchange token
-        final tokenData = await oauth.exchangeToken(
-          auth: this,
-          code: authCode,
-          pkce: par.pkce,
-        );
-        // retrieve tokens
-        print('exchangeToken.res: ${tokenData.toString()}');
-        accessToken = tokenData.accessToken;
-        refreshToken = tokenData.refreshToken ?? refreshToken;
-        // and expiration
-        expiresAt =
-            DateTime.now().millisecondsSinceEpoch ~/ 1000 +
-            (tokenData.expiresIn ?? 0);
-      } else if (DateTime.now().millisecondsSinceEpoch ~/ 1000 >
-          (expiresAt ?? 0 + 30)) {
-        print(
-          'expiresAt($expiresAt) vs  now(${DateTime.now().millisecondsSinceEpoch ~/ 1000})',
-        );
-        final res = await oauth.refreshToken(this);
-        print('refreshToken.res: ${res.toString()}');
-        accessToken = res.accessToken;
-        if (res.refreshToken != null && res.refreshToken!.isNotEmpty) {
-          refreshToken = res.refreshToken;
-        }
-        expiresAt =
-            DateTime.now().millisecondsSinceEpoch ~/ 1000 +
-            (res.expiresIn ?? 0);
-        // FIXME update server
-      }
-      // return headers with bearer token
-      return {"Authorization": "Bearer $accessToken"};
-    } else {
-      // no auth
-      return {};
-    }
-  }
-  */
 }
 
 class WebDavServer {
@@ -377,59 +270,62 @@ class WebDavServer {
   Future<bool> validate() async {
     try {
       final headers = await _getHeaders();
-      _logger.fine('headers:${headers.toString()}');
       final res = await _wdSrv.options(url: url, headers: headers);
       return res != null &&
           res['dav'] != null &&
           res['allow']?.contains('PROPFIND') == true;
     } catch (e) {
-      _logger.severe(e.toString());
+      _logger.warning('validate failed: $e');
+      rethrow;
     }
-    return false;
   }
 
   Future<List<WebDavItem>> getDavItems(String path) async {
-    final headers = await _getHeaders();
-    _logger.fine('headers:${headers.toString()}');
-    return await _wdSrv.propFind(url: '$url$path', headers: headers);
-    // final res = await _wdSrv.options(url: url, headers: headers);
-    // return [];
+    try {
+      final headers = await _getHeaders();
+      return await _wdSrv.propFind(url: '$url$path', headers: headers);
+    } catch (e) {
+      _logger.warning('getDavItems failed: $e');
+      rethrow;
+    }
   }
 
   Future<Map<String, String>> _getHeaders() async {
-    final oAuthSrv = OAuthService();
+    try {
+      final oAuthSrv = OAuthService();
 
-    if (auth.method == AuthMethod.basic) {
-      if (auth.username?.isNotEmpty != true ||
-          auth.password?.isNotEmpty != true) {
-        throw Exception(
-          "invalid credential: username or password is null or empty",
-        );
-      }
-      // basic auth
-      final credential = '${auth.username}:${auth.password}';
-      final encoded = base64Encode(utf8.encode(credential));
-      return {"Authorization": "Basic $encoded"};
-    } else if (auth.method == AuthMethod.arkiv) {
-      // oauth bearer token
-      if (auth.issuer?.isNotEmpty == false ||
-          auth.audience?.isNotEmpty == false ||
-          auth.clientId?.isNotEmpty == false ||
-          auth.redirectUrl?.isNotEmpty == false ||
-          auth.scope?.isNotEmpty == false) {
-        throw Exception('some of mandatory parameters are missing');
-      }
-      // check endpoints
-      if (auth.extra == null ||
-          [
-            "authEp",
-            "parEp",
-            "tokenEp",
-          ].any((key) => auth.extra?.containsKey(key) == false)) {
-        _logger.fine('need to fetch endpoint urls');
-        // get endpoint urls from well-known
-        final cnf = await oAuthSrv.fetchWellKnown(auth.issuer!);
-        if (cnf != null) {
+      if (auth.method == AuthMethod.basic) {
+        if (auth.username?.isNotEmpty != true ||
+            auth.password?.isNotEmpty != true) {
+          throw Exception(
+            "_getHeaders basic auth paramters invalid: ${auth.toString()}",
+          );
+        }
+        // basic auth
+        final credential = '${auth.username}:${auth.password}';
+        final encoded = base64Encode(utf8.encode(credential));
+        return {"Authorization": "Basic $encoded"};
+      } else if (auth.method == AuthMethod.arkiv) {
+        // oauth bearer token
+        if (auth.issuer?.isNotEmpty == false ||
+            auth.audience?.isNotEmpty == false ||
+            auth.clientId?.isNotEmpty == false ||
+            auth.redirectUrl?.isNotEmpty == false ||
+            auth.scope?.isNotEmpty == false) {
+          throw Exception(
+            "_getHeaders arkiv auth parameters invalid: ${auth.toString()}",
+          );
+        }
+        // check endpoints
+        if (auth.extra == null ||
+            [
+              "authEp",
+              "parEp",
+              "tokenEp",
+            ].any((key) => auth.extra?.containsKey(key) == false)) {
+          _logger.fine('need to fetch endpoint urls');
+          // get endpoint urls from well-known
+          final cnf = await oAuthSrv.fetchWellKnown(auth.issuer!);
           auth.extra = {
             "authEp": cnf["authorization_endpoint"],
             "parEp": cnf["pushed_authorization_request_endpoint"],
@@ -437,96 +333,97 @@ class WebDavServer {
           };
           // update auth
           await _updateAuth();
-        } else {
-          throw Exception('failed to fetch endpoints');
         }
-      }
 
-      // validate access token
-      if (auth.accessToken == null) {
-        _logger.fine('accessToken not exists');
-        // get Pushed Authorization Request Response
-        final par = await oAuthSrv.pushedAuthRequest(auth);
-        // request authorization code
-        final codeGrantResp = await appRouter.push(
-          Uri(
-            path: '/oauth',
-            queryParameters: {
-              // url encoded with params
-              'url': Uri.parse(auth.extra!['authEp'])
-                  .replace(
-                    queryParameters: {
-                      // "response_type": "code",
-                      "client_id": auth.clientId,
-                      "request_uri": par.requestUri,
-                      // "scope": scope,
-                      // "audience": audience,
-                      "state": par.nonce,
-                    },
-                  )
-                  .toString(),
-              // with redirect url to catch the response
-              "redirectUrl": auth.redirectUrl,
-            },
-          ).toString(),
-        );
-        if (codeGrantResp is! Map || !codeGrantResp.containsKey(("code"))) {
-          throw Exception('auth code grant failed:$codeGrantResp');
+        // validate access token
+        if (auth.accessToken == null) {
+          _logger.fine('accessToken not exists');
+          // get Pushed Authorization Request Response
+          final par = await oAuthSrv.pushedAuthRequest(auth);
+          // request authorization code
+          final codeGrantResp = await appRouter.push(
+            Uri(
+              path: '/oauth',
+              queryParameters: {
+                // url encoded with params
+                'url': Uri.parse(auth.extra!['authEp'])
+                    .replace(
+                      queryParameters: {
+                        // "response_type": "code",
+                        "client_id": auth.clientId,
+                        "request_uri": par.requestUri,
+                        // "scope": scope,
+                        // "audience": audience,
+                        "state": par.nonce,
+                      },
+                    )
+                    .toString(),
+                // with redirect url to catch the response
+                "redirectUrl": auth.redirectUrl,
+              },
+            ).toString(),
+          );
+          if (codeGrantResp is! Map || !codeGrantResp.containsKey(("code"))) {
+            throw Exception('auth code grant failed:$codeGrantResp');
+          }
+          _logger.fine('codeGrantResp:${codeGrantResp.toString()}');
+          // retrieve authorization code
+          final authCode = codeGrantResp["code"];
+          // exchange token
+          final tokenData = await oAuthSrv.exchangeToken(
+            auth: auth,
+            code: authCode,
+            pkce: par.pkce,
+          );
+          // retrieve tokens
+          auth.accessToken = tokenData.accessToken;
+          auth.refreshToken = tokenData.refreshToken ?? auth.refreshToken;
+          // and expiration
+          auth.expiresAt =
+              DateTime.now().millisecondsSinceEpoch ~/ 1000 +
+              (tokenData.expiresIn ?? 0);
+        } else if (DateTime.now().millisecondsSinceEpoch ~/ 1000 >
+            (auth.expiresAt ?? 0 + 30)) {
+          // refresh token
+          final res = await oAuthSrv.refreshToken(auth);
+          auth.accessToken = res.accessToken;
+          if (res.refreshToken != null && res.refreshToken!.isNotEmpty) {
+            auth.refreshToken = res.refreshToken;
+          }
+          auth.expiresAt =
+              DateTime.now().millisecondsSinceEpoch ~/ 1000 +
+              (res.expiresIn ?? 0);
+          // update auth
+          await _updateAuth();
         }
-        _logger.fine('codeGrantResp:${codeGrantResp.toString()}');
-        // retrieve authorization code
-        final authCode = codeGrantResp["code"];
-        // exchange token
-        final tokenData = await oAuthSrv.exchangeToken(
-          auth: auth,
-          code: authCode,
-          pkce: par.pkce,
-        );
-        // retrieve tokens
-        auth.accessToken = tokenData.accessToken;
-        auth.refreshToken = tokenData.refreshToken ?? auth.refreshToken;
-        // and expiration
-        auth.expiresAt =
-            DateTime.now().millisecondsSinceEpoch ~/ 1000 +
-            (tokenData.expiresIn ?? 0);
-      } else if (DateTime.now().millisecondsSinceEpoch ~/ 1000 >
-          (auth.expiresAt ?? 0 + 30)) {
-        // refresh token
-        final res = await oAuthSrv.refreshToken(auth);
-        auth.accessToken = res.accessToken;
-        if (res.refreshToken != null && res.refreshToken!.isNotEmpty) {
-          auth.refreshToken = res.refreshToken;
-        }
-        auth.expiresAt =
-            DateTime.now().millisecondsSinceEpoch ~/ 1000 +
-            (res.expiresIn ?? 0);
-        // update auth
-        await _updateAuth();
+        // return headers with bearer token
+        return {"Authorization": "Bearer ${auth.accessToken}"};
+      } else {
+        // no auth
+        return {};
       }
-      // return headers with bearer token
-      return {"Authorization": "Bearer ${auth.accessToken}"};
-    } else {
-      // no auth
-      return {};
+    } catch (e) {
+      _logger.severe('_getHeaders failed: $e');
+      rethrow;
     }
   }
 
   Future<int> _updateAuth() async {
     if (id != null) {
-      final db = await DatabaseService.instance;
-      return await db.update(
-        "servers",
-        {"auth": jsonEncode(auth.toMap())},
-        where: 'id = ?',
-        whereArgs: [id],
-      );
+      try {
+        final db = await DatabaseService.instance;
+        return await db.update(
+          "servers",
+          {"auth": jsonEncode(auth.toMap())},
+          where: 'id = ?',
+          whereArgs: [id],
+        );
+      } catch (e) {
+        _logger.severe('_updateAuth failed: $e');
+        rethrow;
+      }
     }
+    // newly created server has no business here
     return 0;
-    /*
-    await dbSrv.update("UPDATE servers SET auth = ? WHERE id = ?", [
-      jsonEncode(auth.toMap()),
-      id,
-    ]);
-    */
   }
 }

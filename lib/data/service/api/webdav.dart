@@ -5,20 +5,9 @@ import 'package:http/http.dart' as http;
 import 'package:logging/logging.dart';
 import 'package:xml/xml.dart';
 
+import '../../../model/exception.dart' show NetworkException;
 import '../../../model/webdav.dart';
 import '../../../util/helpers.dart';
-
-enum WebDavExCause { http }
-
-class WebDavClientException implements Exception {
-  WebDavClientException(this.cause, {this.statusCode, this.details});
-  WebDavExCause cause;
-  int? statusCode;
-  String? details;
-
-  @override
-  String toString() => '${cause.name} - $statusCode:$details';
-}
 
 class WebDavService {
   // sigleton class
@@ -123,10 +112,10 @@ class WebDavService {
     }
     // accept only with status codes 200 and 207
     if (res.statusCode != 200 && res.statusCode != 207) {
-      throw WebDavClientException(
-        WebDavExCause.http,
+      throw NetworkException(
+        'propFind received unexpected statusCode',
         statusCode: res.statusCode,
-        details: res.toString(),
+        extra: {'response': res.toString()},
       );
     }
 
@@ -302,7 +291,7 @@ class WebDavService {
       return resources;
     } on Exception catch (e) {
       // failed to parse xml body
-      _logger.severe(e.toString());
+      _logger.severe('propFind failed: $e');
       rethrow;
     }
   }

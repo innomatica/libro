@@ -73,7 +73,6 @@ class DavSettingsViewModel {
     try {
       final srv = _server;
       if (srv != null && srv.id != null) {
-        print('calling srv.auth.refresh');
         await srv.auth.refresh();
         if (await _resourceRepo.updateServer(srv) == 1) {
           return true;
@@ -81,7 +80,6 @@ class DavSettingsViewModel {
           _error = 'failed to refresh token';
         }
       } else {
-        print('srv is null or srv.id is null: ${srv.toString()}');
         _error = 'server has no id';
       }
     } catch (e) {

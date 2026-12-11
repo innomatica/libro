@@ -6,7 +6,6 @@ import 'package:just_audio_background/just_audio_background.dart';
 import 'package:libro/data/repository/resource.dart';
 import 'package:logging/logging.dart';
 
-import '../../data/service/local/sqlite.dart';
 import '../../model/resource.dart' show Resource;
 import '../../model/webdav.dart';
 
@@ -19,7 +18,6 @@ class HomeViewModel extends ChangeNotifier {
   final _logger = Logger("HomeViewModel");
   final _player = AudioPlayer();
   String _error = '';
-  bool _loading = false;
   String _downloading = '';
 
   StreamSubscription? _subPlayerState;

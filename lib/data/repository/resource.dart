@@ -1,24 +1,18 @@
 import 'dart:async';
-import 'dart:convert';
-import 'dart:io';
 
-// import 'package:flutter/services.dart' show rootBundle;
-import 'package:http/http.dart' as http;
 import 'package:logging/logging.dart';
 
 import '../../model/resource.dart';
 import '../../model/webdav.dart';
 import '../service/api/scraper.dart';
-import '../service/api/webdav.dart';
 import '../service/local/sqlite.dart';
-import '../service/local/storage.dart';
 
 enum ResourceRepoExCause { params }
 
 class ResourceRepoException implements Exception {
-  ResourceRepoException(this.cause, {this.details});
   ResourceRepoExCause cause;
   String? details;
+  ResourceRepoException(this.cause, {this.details});
 
   @override
   String toString() => '${cause.name}:$details';
@@ -26,52 +20,13 @@ class ResourceRepoException implements Exception {
 
 class ResourceRepository {
   final WebScraper _scraper = WebScraper();
-  final StorageService _stSrv = StorageService();
-  final WebDavService _wdSrv = WebDavService();
 
-  // StreamSubscription? _subPlaying;
-  static const refreshLimit = 600;
   // ignore: unused_field
   final _logger = Logger('ResourceRepository');
 
-  /*
-  AudioPlayer get player => _player;
-
-  // Note currentItemIndex is the unique index of the resource item
-  // which is different from the currentIndex of the player sequence.
-  // currentItemIndex is stored in the extras field of the tag.
-  int? get currentItemIndex => _player.currentIndex != null
-      ? _player.sequence[_player.currentIndex!].tag.extras["index"]
-      : null;
-  String? get currentResourceId => _player.currentIndex != null
-      ? _player.sequence[_player.currentIndex!].tag.extras["resourceId"]
-      : null;
-  int get sequenceLength => _player.sequence.length;
-
-  int getSequenceIndex(int itemIndex) =>
-      _player.sequence.indexWhere((e) => e.tag.extras["index"] == itemIndex);
-  */
-
-  /*
-  Future _init() async {
-    // update bookmark when playing == false i.e., when
-    // the player was explicitly paused
-    _subPlaying = _player.playingStream.listen((event) async {
-      if (event == false) {
-        // paused => update bookmark
-        await _updateBookmark();
-      }
-    });
-  }
-  */
-
-  void dispose() async {
-    // _subPlaying?.cancel();
-    // _dbSrv.close();
-    final db = await DatabaseService.instance;
-    db.close();
-  }
-
+  //
+  // resource
+  //
   Future<List<Resource>> getResources() async {
     try {
       /*
@@ -153,43 +108,6 @@ class ResourceRepository {
       _logger.severe('scrapWebpage: $e');
       rethrow;
     }
-  }
-
-  Future<File?> getItemFile(String resourceId, int index) async {
-    try {
-      final resource = await getResource(resourceId);
-      _logger.fine('resourceId: $resourceId, index: $index');
-      final uri = Uri.tryParse(resource?.items[index].uri ?? '');
-      if (uri?.scheme == 'http' || uri?.scheme == 'https') {
-        // download data
-        // _logger.fine('downloading data: ${uri.toString()}');
-        final res = await http.get(
-          uri!,
-          headers: await _getAuthHeaders(resource!.auth, resource.serverId),
-        );
-        if (res.statusCode == 200) {
-          final file = await _stSrv.getFile(
-            resourceId,
-            uri.path.split('/').last,
-          );
-          await file.create(recursive: true);
-          await file.writeAsBytes(res.bodyBytes);
-          // _logger.fine('data downloaded');
-          resource.items[index].uri = Uri.file(file.path).toString();
-          // update resource
-          await updateResource(resourceId, {
-            "items": jsonEncode(resource.items.map((e) => e.toMap()).toList()),
-          });
-          return file;
-        }
-        // update resource
-      } else if (uri?.scheme == 'file') {
-        return File.fromUri(uri!);
-      }
-    } on Exception catch (e) {
-      _logger.severe(e.toString());
-    }
-    return null;
   }
 
   // TODO: do this at the model
@@ -373,41 +291,9 @@ class ResourceRepository {
   }
   */
 
-  // FIXME: get rid of this
-  Future<Map<String, String>?> _getAuthHeaders(
-    WebDavAuth? auth,
-    int? serverId,
-    //   {
-    //   bool forceRefresh = false,
-    // }
-  ) async {
-    if (auth == null || auth.method == AuthMethod.none) {
-      // no auth
-      return null;
-    } else if (auth.method == AuthMethod.basic) {
-      // basic auth
-      final credential = base64Encode(
-        utf8.encode('${auth.username}:${auth.password}'),
-      );
-      return {'Authorization': 'Basic $credential'};
-    } else if (auth.method == AuthMethod.arkiv && serverId != null) {
-      // oauth => refresh token
-      try {
-        // TODO: replace it with AppAuth
-        // final newAuth = await oauthRefresh(serverId, force: forceRefresh);
-        // return {'Authorization': 'Bearer ${newAuth.accessToken}'};
-      } on Exception catch (e) {
-        _logger.severe(e.toString());
-        rethrow;
-      }
-    }
-    throw ResourceRepoException(
-      ResourceRepoExCause.params,
-      details: "invalid parameters: auth:$auth, serverId:$serverId",
-    );
-  }
-
-  //-------------------WebDavServer-----------------------------
+  //
+  // server
+  //
 
   Future<List<WebDavServer>> getServers() async {
     try {
@@ -425,11 +311,6 @@ class ResourceRepository {
 
   Future<WebDavServer?> getServer(int serverId) async {
     try {
-      /*
-      final row = await _dbSrv.query(
-        "SELECT * FROM servers WHERE id=$serverId",
-      );
-      */
       final db = await DatabaseService.instance;
       final rows = await db.query(
         "servers",
@@ -447,15 +328,6 @@ class ResourceRepository {
 
   Future<int> createServer(WebDavServer server) async {
     try {
-      /*
-      final data = server.toSqlite();
-      final args = List.generate(data.length, (i) => "?").join(",");
-      final keys = data.keys.join(',');
-      return await _dbSrv.insert(
-        "INSERT INTO servers($keys) VALUES($args)",
-        data.values.toList(),
-      );
-      */
       final db = await DatabaseService.instance;
       return await db.insert("servers", server.toSqlite());
     } on Exception catch (e) {
@@ -466,18 +338,6 @@ class ResourceRepository {
 
   Future<int> updateServer(WebDavServer server) async {
     try {
-      /*
-      final data = server.toSqlite();
-      final serverId = data.remove('id');
-      if (serverId != null) {
-        final sets = data.keys.map((e) => '$e = ?').join(',');
-        return await _dbSrv.update("UPDATE servers SET $sets WHERE id = ?", [
-          ...data.values,
-          serverId,
-        ]);
-      }
-      return -1;
-      */
       final db = await DatabaseService.instance;
       return server.id == null
           ? await db.insert("servers", server.toSqlite())
@@ -495,11 +355,6 @@ class ResourceRepository {
 
   Future<int> deleteServer(int serverId) async {
     try {
-      /*
-      return await _dbSrv.delete('DELETE FROM servers WHERE id = ?', [
-        serverId,
-      ]);
-      */
       final db = await DatabaseService.instance;
       return await db.delete("servers", where: "id = ?", whereArgs: [serverId]);
     } on Exception catch (e) {
@@ -507,199 +362,4 @@ class ResourceRepository {
       rethrow;
     }
   }
-
-  Future<List<WebDavItem>> getDavItems(int? serverId, String path) async {
-    if (serverId != null) {
-      try {
-        final server = await getServer(serverId);
-        final headers = await _getAuthHeaders(server?.auth, server?.id);
-        return await _wdSrv.propFind(
-          url: '${server?.url}$path',
-          headers: headers,
-        );
-      } on Exception catch (e) {
-        _logger.severe(e.toString());
-        rethrow;
-      }
-    }
-    throw ResourceRepoException(
-      ResourceRepoExCause.params,
-      details: "parameter missing: serverId:$serverId",
-    );
-  }
-
-  /*
-  Future<WebDavServer> oauthRequest(int serverId, BuildContext context) async {
-    try {
-      final server = await getServer(serverId);
-      if (server == null) {
-        throw ResourceRepoException(
-          ResourceRepoExCause.params,
-          details: "server not found",
-        );
-      }
-      // _logger.fine('server:$server');
-      if (server.extra == null) {
-        throw ResourceRepoException(
-          ResourceRepoExCause.params,
-          details: "parameter missing: server.extra:${server.extra}",
-        );
-      }
-      // Pushed Authorization Request
-      final par = await _oauth.pushedAuthRequest(server.auth);
-      //
-      // Authorization Code Grant using WebView
-      //
-      // https://datatracker.ietf.org/doc/html/rfc6749#section-4.1.1
-      // Through PAR scheme
-      // https://datatracker.ietf.org/doc/html/rfc9126#name-authorization-request
-      //
-      var authCode = "";
-      if (context.mounted) {
-        final authEp = server.auth.extra!["authEp"];
-        final clientId = server.auth.username;
-        final scope = server.auth.scope;
-        final audience = server.auth.audience;
-        final redirectUri = server.auth.redirectUri;
-        // launch webview with par.requrest_uri
-        final codeGrantResp = await context.push(
-          Uri(
-            path: "/oauth_consent",
-            queryParameters: {
-              'url': Uri.parse(authEp)
-                  .replace(
-                    queryParameters: {
-                      "response_type": "code",
-                      "client_id": clientId,
-                      "scope": scope,
-                      "audience": audience,
-                      "request_uri": par.requestUri,
-                      "state": par.nonce,
-                    },
-                  )
-                  .toString(),
-              'redirectUri': redirectUri,
-            },
-          ).toString(),
-        );
-        // https://datatracker.ietf.org/doc/html/rfc6749#section-4.1.2
-        // {
-        //   code: authelia_ac_keKr7gDzy9It...
-        //   iss: https://nacauth.innomatic.ca,
-        //   scope: offline_access authelia.bearer.authz,
-        //   state: M6bv0OaDSZleIvzHFhu...
-        // }
-        // _logger.fine('auth code grant: $codeGrantResp');
-        if (codeGrantResp is! Map || !codeGrantResp.containsKey("code")) {
-          throw Exception('auth code grant failed:$codeGrantResp');
-        }
-        authCode = codeGrantResp["code"];
-      } else {
-        throw ResourceRepoException(
-          ResourceRepoExCause.params,
-          details: "context not mounted",
-        );
-      }
-      // exchange token
-      final tokenData = await _oauth.exchangeToken(
-        auth: server.auth,
-        code: authCode,
-        pkce: par.pkce,
-      );
-      // final auth = server.auth;
-      // auth.accessToken = tokenData.accessToken;
-      server.auth.accessToken = tokenData.accessToken;
-      // if (tokenData.refreshToken is String) {
-      //   auth.refreshToken = tokenData.refreshToken;
-      // }
-      if (tokenData.refreshToken != null) {
-        server.auth.refreshToken = tokenData.refreshToken;
-      }
-      // if (tokenData.expiresIn is int) {
-      //   auth.expiresAt =
-      //       tokenData.expiresIn! +
-      //       DateTime.now().millisecondsSinceEpoch ~/ 1000;
-      // }
-      if (tokenData.expiresIn != null) {
-        server.auth.expiresAt =
-            tokenData.expiresIn! +
-            DateTime.now().microsecondsSinceEpoch ~/ 1000;
-      }
-      // update server
-      // await updateServer(serverId, {"auth": jsonEncode(auth.toSqlite())});
-      await updateServer(server);
-      final updated = await getServer(serverId);
-      if (updated == null) {
-        throw ResourceRepoException(
-          ResourceRepoExCause.params,
-          details: "failed to update server",
-        );
-      }
-      return updated;
-      // } on OAuthException catch (e) {
-      //   _logger.severe(e.toString());
-      //   rethrow;
-    } on Exception catch (e) {
-      _logger.severe(e.toString());
-      rethrow;
-    }
-  }
-
-  Future<WebDavAuth> oauthRefresh(int serverId, {bool force = false}) async {
-    try {
-      final server = await getServer(serverId);
-      if (server == null) {
-        throw ResourceRepoException(
-          ResourceRepoExCause.params,
-          details: "server not found",
-        );
-      }
-      // check the life time of the access token if exists
-      if (!force) {
-        final nowInSec = DateTime.now().millisecondsSinceEpoch ~/ 1000;
-        if (server.auth.accessToken != null &&
-            server.auth.expiresAt != null &&
-            (server.auth.expiresAt! - nowInSec) > refreshLimit) {
-          // no need to update
-          _logger.fine('access token is healthy');
-          return server.auth;
-        }
-      }
-
-      // refresh required
-      final tokenData = await _oauth.refreshToken(server.auth);
-      // update oauth data
-      // final auth = server.auth;
-      // auth.accessToken = tokenData.accessToken;
-      server.auth.accessToken = tokenData.accessToken;
-      // if (tokenData.refreshToken != null) {
-      //   auth.refreshToken = tokenData.refreshToken;
-      // }
-      if (tokenData.refreshToken != null) {
-        server.auth.refreshToken = tokenData.refreshToken;
-      }
-      // if (tokenData.expiresIn != null) {
-      //   auth.expiresAt =
-      //       tokenData.expiresIn! +
-      //       DateTime.now().millisecondsSinceEpoch ~/ 1000;
-      // }
-      if (tokenData.expiresIn != null) {
-        server.auth.expiresAt =
-            tokenData.expiresIn! +
-            DateTime.now().millisecondsSinceEpoch ~/ 1000;
-      }
-
-      // await updateServer(serverId, {"auth": jsonEncode(auth.toSqlite())});
-      await updateServer(server);
-      // return auth;
-      return server.auth;
-      // } on OAuthException catch (e) {
-      //   _logger.severe(e.toString());
-      //   rethrow;
-    } on Exception catch (e) {
-      _logger.severe(e.toString());
-      rethrow;
-    }
-  }
-  */
 }
