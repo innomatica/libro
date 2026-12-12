@@ -370,7 +370,7 @@ class _DavSettingsViewState extends State<DavSettingsView> {
                             onPressed: () async {
                               await widget.model.deleteServer(widget.serverId);
                               if (context.mounted) {
-                                context.pop();
+                                context.go('/');
                               }
                             },
                           ),

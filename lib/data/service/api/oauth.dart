@@ -96,7 +96,7 @@ class OAuthService {
         return jsonDecode(res.body);
       } else {
         throw NetworkException(
-          'fetchWellKnown received unexpected statusCode',
+          'fetchWellKnown received unexpected status: ${res.statusCode}',
           statusCode: res.statusCode,
           extra: {'response': res.body},
         );
@@ -198,7 +198,7 @@ class OAuthService {
         );
       } else {
         throw NetworkException(
-          'pushedAuthRequest received unexpected statusCode',
+          'pushedAuthRequest received unexpected status:${res.statusCode}',
           statusCode: res.statusCode,
           extra: {'response': res.body},
         );
@@ -283,7 +283,7 @@ class OAuthService {
         );
       } else {
         throw NetworkException(
-          'exchangeToken received unexpected statusCode',
+          'exchangeToken received unexpected status:${res.statusCode}',
           statusCode: res.statusCode,
           extra: {'response': res.body},
         );
@@ -351,7 +351,7 @@ class OAuthService {
         );
       } else {
         throw NetworkException(
-          'refreshToken received unexpected statusCode',
+          'refreshToken received unexpected status:${res.statusCode}',
           statusCode: res.statusCode,
           extra: {'response': res.body},
         );

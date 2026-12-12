@@ -25,7 +25,7 @@ class WebScraper {
         return await _decodeHTML(res.body, url);
       }
       throw NetworkException(
-        'scrap received unexpected statusCode',
+        'scrap received unexpected status:${res.statusCode}',
         statusCode: res.statusCode,
         extra: {'response': res.body},
       );

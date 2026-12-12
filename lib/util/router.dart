@@ -46,10 +46,10 @@ final appRouter = GoRouter(
           builder: (context, state) {
             final params = state.uri.queryParameters;
             final model = context.read<DavBrowserViewModel>();
-            SchedulerBinding.instance.addPostFrameCallback(
-              (_) => model.load(int.tryParse(params["serverId"] ?? '')),
+            return DavBrowserView(
+              model: model,
+              serverId: int.tryParse(params["serverId"] ?? ''),
             );
-            return DavBrowserView(model: model);
           },
         ),
         GoRoute(

@@ -113,7 +113,7 @@ class WebDavService {
     // accept only with status codes 200 and 207
     if (res.statusCode != 200 && res.statusCode != 207) {
       throw NetworkException(
-        'propFind received unexpected statusCode',
+        'propFind received unexpected status:${res.statusCode}',
         statusCode: res.statusCode,
         extra: {'response': res.toString()},
       );
