@@ -269,7 +269,7 @@ class WebDavServer {
 
   Future<bool> validate() async {
     try {
-      final headers = await _getHeaders();
+      final headers = await getAuthHeaders();
       final res = await _wdSrv.options(url: url, headers: headers);
       return res != null &&
           res['dav'] != null &&
@@ -282,7 +282,7 @@ class WebDavServer {
 
   Future<List<WebDavItem>> getDavItems(String path) async {
     try {
-      final headers = await _getHeaders();
+      final headers = await getAuthHeaders();
       return await _wdSrv.propFind(url: '$url$path', headers: headers);
     } catch (e) {
       _logger.warning('getDavItems failed: $e');
@@ -290,7 +290,7 @@ class WebDavServer {
     }
   }
 
-  Future<Map<String, String>> _getHeaders() async {
+  Future<Map<String, String>> getAuthHeaders() async {
     try {
       final oAuthSrv = OAuthService();
 
@@ -298,7 +298,7 @@ class WebDavServer {
         if (auth.username?.isNotEmpty != true ||
             auth.password?.isNotEmpty != true) {
           throw Exception(
-            "_getHeaders basic auth paramters invalid: ${auth.toString()}",
+            "getAuthHeaders basic auth paramters invalid: ${auth.toString()}",
           );
         }
         // basic auth

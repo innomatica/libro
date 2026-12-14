@@ -117,8 +117,8 @@ class HomeViewModel extends ChangeNotifier {
 
   Future deleteResource(Resource resource) async {
     try {
-      await _resourceRepo.deleteResource(resource.resourceId);
-      await resource.deleteDirectory();
+      // TODO: stop player if currently playing
+      await _resourceRepo.deleteResource(resource);
       _resources.removeWhere((e) => e.resourceId == resource.resourceId);
       notifyListeners();
     } on Exception catch (e) {

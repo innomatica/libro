@@ -13,7 +13,7 @@ import 'package:logging/logging.dart' show Logger;
 import '../data/service/local/sqlite.dart' show DatabaseService;
 import '../data/service/local/storage.dart' show StorageService;
 import '../util/constants.dart' show bookImage;
-import 'webdav.dart' show AuthMethod, WebDavAuth;
+import './webdav.dart' show WebDavAuth, WebDavServer;
 
 class ResourceItem {
   int index;
@@ -201,21 +201,33 @@ class Resource {
     return AssetImage(bookImage);
   }
 
+  Future<WebDavServer?> _getServer() async {
+    if (serverId != null) {
+      final db = await DatabaseService.instance;
+      final rows = await db.query(
+        'servers',
+        where: 'id = ?',
+        whereArgs: [serverId],
+      );
+      return rows.isNotEmpty ? WebDavServer.fromSqlite(rows.first) : null;
+    }
+    return null;
+  }
+
   Future<List<IndexedAudioSource>> getAudioSource() async {
     final sources = <IndexedAudioSource>[];
     final stSrv = StorageService();
-    // get auth header first
-    Map<String, String>? authHeader;
+    // does the server require auth?
+    final server = await _getServer();
 
+    _logger.fine('resource: $this');
     for (final item in items) {
-      // _logger.fine('item:$item');
+      _logger.fine('item:$item');
       // skip non audio files
       if (item.type?.primaryType != 'audio') continue;
       if (item.uri.startsWith('file')) {
         // file source
-        _logger.fine(
-          'adding file source: ${item.index} ${item.title} ${item.type}',
-        );
+        _logger.fine('file resource: ${item.index} ${item.title} ${item.type}');
         sources.add(
           AudioSource.file(
             // file.path,
@@ -224,7 +236,8 @@ class Resource {
               id: '$resourceId-${item.title}',
               album: title,
               title: item.title,
-              artUri: await stSrv.getUri(resourceId, "thumbnail"),
+              // artUri: await stSrv.getUri(resourceId, "thumbnail"),
+              artUri: Uri.tryParse(thumbnail?.path ?? ''),
               extras: {'resourceId': resourceId, 'index': item.index},
             ),
           ),
@@ -232,11 +245,9 @@ class Resource {
       } else {
         // network source
         _logger.fine(
-          'adding network source: ${item.index} ${item.title} ${item.type}',
+          'network resource: ${item.index} ${item.title} ${item.type}',
         );
-        authHeader =
-            authHeader ??
-            await _getAuthHeaders(auth, serverId, forceRefresh: true);
+        final headers = await server?.getAuthHeaders();
         sources.add(
           AudioSource.uri(
             Uri.parse(item.uri),
@@ -244,10 +255,12 @@ class Resource {
               id: '$resourceId-${item.index}',
               album: title,
               title: item.title,
-              artUri: await stSrv.getUri(resourceId, "thumbnail"),
+              // artUri: await stSrv.getUri(resourceId, "thumbnail"),
+              artUri: Uri.tryParse(thumbnail?.url ?? ''),
+              artHeaders: headers,
               extras: {'resourceId': resourceId, 'index': item.index},
             ),
-            headers: authHeader,
+            headers: headers,
           ),
         );
         // in case of network audio with limited token life span, play
@@ -256,34 +269,6 @@ class Resource {
       }
     }
     return sources;
-  }
-
-  Future<Map<String, String>?> _getAuthHeaders(
-    WebDavAuth? auth,
-    int? serverId, {
-    bool forceRefresh = false,
-  }) async {
-    if (auth == null || auth.method == AuthMethod.none) {
-      // no auth
-      return null;
-    } else if (auth.method == AuthMethod.basic) {
-      // basic auth
-      final credential = base64Encode(
-        utf8.encode('${auth.username}:${auth.password}'),
-      );
-      return {'Authorization': 'Basic $credential'};
-    } else if (auth.method == AuthMethod.arkiv && serverId != null) {
-      // oauth => refresh token
-      try {
-        // TODO: replace it with AppAuth
-        // final newAuth = await oauthRefresh(serverId, force: forceRefresh);
-        // return {'Authorization': 'Bearer ${newAuth.accessToken}'};
-      } on Exception catch (e) {
-        _logger.severe(e.toString());
-        rethrow;
-      }
-    }
-    throw Exception("invalid parameters: auth:$auth, serverId:$serverId");
   }
 
   Future<bool> _downloadThumbnail() async {
@@ -323,13 +308,14 @@ class Resource {
 
   Future downloadMedia() async {
     final db = await DatabaseService.instance;
+    final server = await _getServer();
     for (final item in items) {
       final uri = Uri.tryParse(item.uri);
       if (uri != null && (uri.scheme == 'http' || uri.scheme == 'https')) {
         // _logger.fine('fetch:${uri.path}');
         final res = await http.get(
           uri,
-          headers: await _getAuthHeaders(auth, serverId),
+          headers: await server?.getAuthHeaders(),
         );
         if (res.statusCode >= 200 && res.statusCode < 300) {
           final file = await _stSrv.getFile(
@@ -359,5 +345,21 @@ class Resource {
 
   Future deleteDirectory() async {
     await _stSrv.deleteDirectory(resourceId);
+  }
+
+  Future<void> _updateBookmark(int index, int position) async {
+    final bookmark = Bookmark(index: index, position: position);
+    final db = await DatabaseService.instance;
+    // final bmdata = {'bookmark': jsonEncode(bookmark.toMap())};
+    await db.update(
+      'resources',
+      {'bookmark': jsonEncode(bookmark.toMap())},
+      where: 'resource_id = ?',
+      whereArgs: [resourceId],
+    );
+  }
+
+  Future<void> _clearBookmark() async {
+    await _updateBookmark(0, 0);
   }
 }

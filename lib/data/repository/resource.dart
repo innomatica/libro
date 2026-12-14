@@ -84,15 +84,16 @@ class ResourceRepository {
     }
   }
 
-  Future<int> deleteResource(String resourceId) async {
+  Future<int> deleteResource(Resource resource) async {
     try {
-      // TODO: is this done somewhere else?
-      // await _stSrv.deleteDirectory(resourceId);
+      // delete directory first
+      await resource.deleteDirectory();
+      // delete db entry next
       final db = await DatabaseService.instance;
       return await db.delete(
-        "resource",
+        "resources",
         where: "resource_id = ?",
-        whereArgs: [resourceId],
+        whereArgs: [resource.resourceId],
       );
     } on Exception catch (e) {
       _logger.severe(e.toString());
@@ -110,191 +111,9 @@ class ResourceRepository {
     }
   }
 
-  // TODO: do this at the model
-  /*
-  Future<void> _updateBookmark() async {
-    if (currentResourceId != null && currentItemIndex != null) {
-      _logger.fine(
-        '_updateBookmark: $currentItemIndex, ${_player.position.inSeconds}',
-      );
-      // update bookmark
-      final bookmark = Bookmark(
-        index: currentItemIndex!,
-        position: _player.position.inSeconds,
-      );
-      final bmdata = {'bookmark': jsonEncode(bookmark.toMap())};
-      await updateResource(currentResourceId!, bmdata);
-    }
-  }
-  */
-
-  // TODO: do this at the model
-  /*
-  Future<void> _clearBookmark(String resourceId) async {
-    _logger.fine('clearBookmark:$resourceId');
-    final bookmark = Bookmark(index: 0, position: 0);
-    final bmdata = {'bookmark': jsonEncode(bookmark.toMap())};
-    await updateResource(resourceId, bmdata);
-  }
-  */
-
-  // TODO: do this at the model
-  /*
-  // NOTE: index is NOT the index of sequence but index of item
-  Future<void> playAudio(String resourceId, {int? index}) async {
-    _logger.fine(
-      'requestedResourceId: $resourceId\n'
-      ' - requestedItemIndex: $index\n'
-      ' - currentResourceId: $currentResourceId\n'
-      ' - currentItemIndex: $currentItemIndex\n'
-      ' - sequenceLength: $sequenceLength',
-    );
-    // get resource
-    final resource = await readResource(resourceId);
-    if (resource == null) {
-      await _player.stop();
-      return;
-    }
-
-    if (resourceId == currentResourceId) {
-      // current resource
-      if (index == null || index == currentItemIndex) {
-        // current item -> toggle pause and play
-        if (_player.playing) {
-          _logger.fine('pause');
-          await _player.pause();
-        } else {
-          _logger.fine('resume');
-          await _player.play();
-        }
-      } else {
-        // new item selected by item index
-        final seqIdx = getSequenceIndex(index);
-        if (seqIdx >= 0) {
-          // found the item in the sequence
-          _logger.fine('seek to  $seqIdx');
-          await _player.seek(Duration(seconds: 0), index: seqIdx);
-        } else {
-          throw Exception('item not found');
-        }
-        await _player.play();
-      }
-      return;
-    } else {
-      // new resource
-      _logger.fine('new source');
-      // clear existing sequence
-      await _player.stop();
-      try {
-        // read the new resource
-        final resource = await readResource(resourceId);
-        _logger.fine(
-          'resource.items:${resource?.items} ${resource?.items.length}',
-        );
-        if (resource == null) throw Exception('Resource not found');
-        final sources = await _getAudioSource(resource);
-        _logger.fine('sources:${sources[0]} length:${sources.length}');
-        await _player.setAudioSources(sources);
-        if (index != null) {
-          final seqIdx = getSequenceIndex(index);
-          if (seqIdx >= 0) {
-            // found the item in the sequence
-            _logger.fine('seek to  $seqIdx');
-            await _player.seek(Duration.zero, index: seqIdx);
-          }
-        } else if (resource.bookmark != null) {
-          final seqIdx = getSequenceIndex(resource.bookmark!.index);
-          if (seqIdx >= 0) {
-            await _player.seek(
-              Duration(seconds: resource.bookmark!.position),
-              index: seqIdx,
-            );
-          } else {
-            await _clearBookmark(resource.resourceId);
-          }
-        }
-        await _player.play();
-        return;
-      } on Exception catch (e) {
-        _logger.severe('playAudio: $e');
-        rethrow;
-      }
-    }
-  }
-  */
-
-  /*
-  Future<List<IndexedAudioSource>> _getAudioSource(Resource resource) async {
-    final sources = <IndexedAudioSource>[];
-    // get auth header first
-    Map<String, String>? authHeader;
-
-    for (final item in resource.items) {
-      _logger.fine('item:$item');
-      // skip non audio files
-      if (item.type?.primaryType != 'audio') continue;
-      if (item.uri.startsWith('file')) {
-        // file source
-        _logger.fine(
-          'adding file source: ${item.index} ${item.title} ${item.type}',
-        );
-        sources.add(
-          AudioSource.file(
-            // file.path,
-            Uri.decodeFull(item.uri).split('file://').last,
-            tag: MediaItem(
-              id: '${resource.resourceId}-${item.title}',
-              album: resource.title,
-              title: item.title,
-              artUri: await _stSrv.getUri(
-                resource.resourceId,
-                resource.thumbnail!.url!.split('/').last,
-              ),
-              extras: {'resourceId': resource.resourceId, 'index': item.index},
-            ),
-          ),
-        );
-      } else {
-        // network source
-        _logger.fine(
-          'adding network source: ${item.index} ${item.title} ${item.type}',
-        );
-        authHeader =
-            authHeader ??
-            await _getAuthHeaders(
-              resource.auth,
-              resource.serverId,
-              forceRefresh: true,
-            );
-        sources.add(
-          AudioSource.uri(
-            Uri.parse(item.uri),
-            tag: MediaItem(
-              id: '${resource.resourceId}-${item.index}',
-              album: resource.title,
-              title: item.title,
-              artUri: await _stSrv.getUri(
-                resource.resourceId,
-                resource.thumbnail!.url!.split('/').last,
-              ),
-              extras: {'resourceId': resource.resourceId, 'index': item.index},
-            ),
-            headers: authHeader,
-          ),
-        );
-        // in case of network audio with limited token life span, play
-        // only one item to avoid potential error from expired token
-        // if (resource.auth?.method == AuthMethod.nubis) break;
-      }
-    }
-    return sources;
-  }
-  */
-
   //
   // server
   //
-
   Future<List<WebDavServer>> getServers() async {
     try {
       /*
