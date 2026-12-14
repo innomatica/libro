@@ -1,3 +1,3 @@
-# Issues
+# TODO
 
-* DavSettingsViewModel has to be ChangeNotifier to display error
+* when registering resource, thumbnail can be stored locally
