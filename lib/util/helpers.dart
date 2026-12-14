@@ -50,8 +50,10 @@ IconData getSourceIcon(String url) {
     return CupertinoIcons.lock;
   } else if (url == 'oidc') {
     return CupertinoIcons.lock_shield;
+  } else if (url == 'new') {
+    return Icons.domain_add_outlined;
   } else {
-    return Icons.cloud_download_outlined;
+    return Icons.domain_outlined;
   }
 }
 

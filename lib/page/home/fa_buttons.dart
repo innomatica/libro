@@ -69,7 +69,7 @@ class SourceSelector extends StatelessWidget {
         MenuItemButton(
           child: Row(
             spacing: 8.0,
-            children: [Icon(getSourceIcon('')), Text('register server')],
+            children: [Icon(getSourceIcon('new')), Text('register server')],
           ),
           onPressed: () => context.push(
             Uri(

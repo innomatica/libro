@@ -36,7 +36,7 @@ class _ResourceDialogState extends State<ResourceDialog> {
                     widget.model.downloading == widget.resource.resourceId
                     ? null
                     : widget.model.downloadMedia(widget.resource),
-                icon: Icon(Icons.cloud_download_outlined, size: 28),
+                icon: Icon(CupertinoIcons.cloud_download, size: 28),
               );
             },
           ),

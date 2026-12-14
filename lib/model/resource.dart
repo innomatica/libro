@@ -186,18 +186,19 @@ class Resource {
     if (thumbnail?.url != null) {
       // resource has thumnail url
       if (thumbnail?.path != null) {
-        // thumbnail image has local copy
+        // _logger.fine('thumbnail has local copy');
         final file = File(thumbnail!.path!);
         if (file.existsSync()) {
           return FileImage(file);
         }
       } else {
-        // no local copy registered
+        // _logger.fine('thumbnail has No local copy');
         _downloadThumbnail();
         return NetworkImage(thumbnail!.url!);
       }
     }
     // return fallback image
+    // _logger.fine('resource has no thumbnail url');
     return AssetImage(bookImage);
   }
 
@@ -216,18 +217,16 @@ class Resource {
 
   Future<List<IndexedAudioSource>> getAudioSource() async {
     final sources = <IndexedAudioSource>[];
-    final stSrv = StorageService();
     // does the server require auth?
     final server = await _getServer();
 
-    _logger.fine('resource: $this');
+    // _logger.fine('resource: $this');
     for (final item in items) {
-      _logger.fine('item:$item');
+      _logger.fine('item:${item.toString()}');
       // skip non audio files
       if (item.type?.primaryType != 'audio') continue;
       if (item.uri.startsWith('file')) {
-        // file source
-        _logger.fine('file resource: ${item.index} ${item.title} ${item.type}');
+        _logger.fine('file resource: ${item.index} ${item.title}');
         sources.add(
           AudioSource.file(
             // file.path,
@@ -236,17 +235,13 @@ class Resource {
               id: '$resourceId-${item.title}',
               album: title,
               title: item.title,
-              // artUri: await stSrv.getUri(resourceId, "thumbnail"),
-              artUri: Uri.tryParse(thumbnail?.path ?? ''),
+              artUri: Uri.tryParse('file://${thumbnail?.path}'),
               extras: {'resourceId': resourceId, 'index': item.index},
             ),
           ),
         );
       } else {
-        // network source
-        _logger.fine(
-          'network resource: ${item.index} ${item.title} ${item.type}',
-        );
+        _logger.fine('network resource: ${item.index} ${item.title}');
         final headers = await server?.getAuthHeaders();
         sources.add(
           AudioSource.uri(
@@ -255,7 +250,6 @@ class Resource {
               id: '$resourceId-${item.index}',
               album: title,
               title: item.title,
-              // artUri: await stSrv.getUri(resourceId, "thumbnail"),
               artUri: Uri.tryParse(thumbnail?.url ?? ''),
               artHeaders: headers,
               extras: {'resourceId': resourceId, 'index': item.index},
@@ -275,10 +269,14 @@ class Resource {
     if (thumbnail?.url == null) return false;
     try {
       final db = await DatabaseService.instance;
+      final server = await _getServer();
       // download thumbnail image
-      final res = await http.get(Uri.parse(thumbnail!.url!));
-      if (res.statusCode >= 200 && res.statusCode < 300) {
-        // create a file
+      final res = await http.get(
+        Uri.parse(thumbnail!.url!),
+        headers: await server?.getAuthHeaders(),
+      );
+      if (res.statusCode == 200) {
+        _logger.fine('saving thumbnail file');
         final file = await _stSrv.getFile(resourceId, "thumbnail");
         await file.create(recursive: true);
         // save image data
@@ -289,14 +287,8 @@ class Resource {
           "resources",
           {"thumbnail": jsonEncode(thumbnail!.toMap())},
           where: "resource_id = ?",
-          whereArgs: ["resourceId"],
+          whereArgs: [resourceId],
         );
-        /*
-        await _dbSrv.update(
-          "UPDATE resources SET thumbnail = ? WHERE resource_id = ?",
-          [jsonEncode(thumbnail!.toMap()), resourceId],
-        );
-        */
         true;
       }
       return false;
@@ -329,12 +321,6 @@ class Resource {
         }
       }
     }
-    /*
-    await _dbSrv.update(
-      'UPDATE resources SET items = ? WHERE resource_id = ?',
-      [jsonEncode(items.map((e) => e.toMap()).toList()), resourceId],
-    );
-    */
     await db.update(
       "resources",
       {"items": jsonEncode(items.map((e) => e.toMap()).toList())},
@@ -347,7 +333,7 @@ class Resource {
     await _stSrv.deleteDirectory(resourceId);
   }
 
-  Future<void> _updateBookmark(int index, int position) async {
+  Future<void> updateBookmark(int index, int position) async {
     final bookmark = Bookmark(index: index, position: position);
     final db = await DatabaseService.instance;
     // final bmdata = {'bookmark': jsonEncode(bookmark.toMap())};
@@ -359,7 +345,7 @@ class Resource {
     );
   }
 
-  Future<void> _clearBookmark() async {
-    await _updateBookmark(0, 0);
+  Future<void> clearBookmark() async {
+    await updateBookmark(0, 0);
   }
 }
