@@ -1,8 +1,10 @@
 import 'dart:async';
 
+import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:just_audio/just_audio.dart';
 import 'package:go_router/go_router.dart' show GoRouterHelper;
+import 'package:provider/provider.dart' show ReadContext;
 
 import '../../model/webdav.dart';
 import '../../util/constants.dart' show archiveUrl, librivoxUrl;
@@ -69,7 +71,7 @@ class SourceSelector extends StatelessWidget {
         MenuItemButton(
           child: Row(
             spacing: 8.0,
-            children: [Icon(getSourceIcon('new')), Text('register server')],
+            children: [Icon(getSourceIcon('new')), Text('add WebDAV')],
           ),
           onPressed: () => context.push(
             Uri(
@@ -304,6 +306,69 @@ class _AudioControlState extends State<AudioControl> {
                       ),
               );
       },
+    );
+  }
+}
+
+class SleepTimer extends StatefulWidget {
+  final AudioPlayer player;
+  const new({super.key, required this.player});
+
+  @override
+  State<SleepTimer> createState() => _SleepTimerState();
+}
+
+class _SleepTimerState extends State<SleepTimer> {
+  Timer? _timer;
+  int remaining = 0;
+
+  void _handleTimer() {
+    if (_timer?.isActive != true) {
+      // start timer with default timeout
+      remaining = 30;
+      _timer = Timer.periodic(
+        Duration(seconds: 1),
+        (_) => setState(() {
+          remaining = remaining - 1;
+          if (remaining <= 0) {
+            _timer?.cancel();
+            widget.player.stop();
+          }
+        }),
+      );
+    } else {
+      // adjust timeout
+      if (remaining <= 30 && remaining > 20) {
+        remaining = 20;
+      } else if (remaining <= 20 && remaining > 10) {
+        remaining = 10;
+      } else if (remaining <= 10 && remaining > 5) {
+        remaining = 5;
+      } else {
+        remaining = 0;
+        _timer?.cancel();
+        widget.player.stop();
+      }
+    }
+    setState(() {});
+  }
+
+  @override
+  void dispose() {
+    super.dispose();
+    _timer?.cancel();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      children: [
+        _timer?.isActive == true ? Text("$remaining") : SizedBox(),
+        IconButton(
+          icon: Icon(CupertinoIcons.moon_circle),
+          onPressed: _handleTimer,
+        ),
+      ],
     );
   }
 }

@@ -28,11 +28,6 @@ void main() async {
     androidNotificationOngoing: true,
   );
 
-  // WidgetsFlutterBinding.ensureInitialized();
-  // print('main...databaseservice.instance');
-  // await DatabaseService.instance;
-  // await DatabaseService.open();
-
   runApp(MultiProvider(providers: providers, child: const MyApp()));
 }
 
@@ -47,7 +42,7 @@ class MyApp extends StatelessWidget {
       theme: ThemeData(
         colorScheme: ColorScheme.fromSeed(
           brightness: MediaQuery.platformBrightnessOf((context)),
-          seedColor: Colors.cyanAccent,
+          seedColor: Colors.pink,
         ),
       ),
     );

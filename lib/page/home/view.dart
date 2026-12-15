@@ -1,10 +1,12 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:just_audio/just_audio.dart';
 
-import './fa_buttons.dart';
+import '../../util/constants.dart';
+import 'buttons.dart';
 import './model.dart';
 import './resource.dart';
 import '../../util/widgets.dart' show ThumbnailImage;
+import 'drawer.dart' show SideBar;
 
 class HomeView extends StatelessWidget {
   final HomeViewModel model;
@@ -16,7 +18,10 @@ class HomeView extends StatelessWidget {
     final selectedTileColor = Theme.of(context).colorScheme.primaryContainer
         .withAlpha(150);
     return Scaffold(
-      appBar: AppBar(),
+      appBar: AppBar(
+        title: Text(appName),
+        actions: [SleepTimer(player: model.player)],
+      ),
       body: ListenableBuilder(
         listenable: model,
         builder: (context, _) {
@@ -56,6 +61,7 @@ class HomeView extends StatelessWidget {
               : AudioControl(model: model);
         },
       ),
+      drawer: SideBar(),
       floatingActionButtonLocation: FloatingActionButtonLocation.centerFloat,
     );
   }

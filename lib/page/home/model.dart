@@ -10,13 +10,14 @@ import '../../model/resource.dart' show Resource;
 import '../../model/webdav.dart';
 
 class HomeViewModel extends ChangeNotifier {
-  HomeViewModel({required this._resourceRepo}) {
+  HomeViewModel({required this._resourceRepo, required this._player}) {
     _init();
   }
   final ResourceRepository _resourceRepo;
+  final AudioPlayer _player;
 
   final _logger = Logger("HomeViewModel");
-  final _player = AudioPlayer();
+  // final _player = AudioPlayer();
   String _error = '';
   String _downloading = '';
 
@@ -27,6 +28,7 @@ class HomeViewModel extends ChangeNotifier {
   final _resources = <Resource>[];
   final _servers = <WebDavServer>[];
 
+  AudioPlayer get player => _player;
   int get resourceCount => _resources.length;
   List<Resource> get resources => _resources;
   List<WebDavServer> get servers => _servers;

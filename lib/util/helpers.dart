@@ -43,7 +43,7 @@ IconData getSourceIcon(String url) {
   } else if (url.contains('archive.org')) {
     return Icons.account_balance_rounded;
   } else if (url.startsWith('file:///')) {
-    return Icons.storage_rounded;
+    return Icons.table_rows_outlined;
   } else if (url == 'none') {
     return CupertinoIcons.lock_slash;
   } else if (url == 'basic') {
@@ -51,9 +51,9 @@ IconData getSourceIcon(String url) {
   } else if (url == 'oidc') {
     return CupertinoIcons.lock_shield;
   } else if (url == 'new') {
-    return Icons.domain_add_outlined;
+    return Icons.add_circle_outline_rounded;
   } else {
-    return Icons.domain_outlined;
+    return Icons.cloud_outlined;
   }
 }
 

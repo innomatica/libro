@@ -8,7 +8,7 @@
 PRODUCT_NAME = libro
 
 // The application's bundle identifier
-PRODUCT_BUNDLE_IDENTIFIER = ca.innomaitc.libro
+PRODUCT_BUNDLE_IDENTIFIER = ca.innomatic.libro
 
 // The copyright displayed in application information
-PRODUCT_COPYRIGHT = Copyright © 2026 ca.innomaitc. All rights reserved.
+PRODUCT_COPYRIGHT = Copyright © 2026 ca.innomatic. All rights reserved.

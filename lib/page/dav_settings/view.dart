@@ -136,7 +136,7 @@ class _DavSettingsViewState extends State<DavSettingsView> {
         title: _create
             ? GestureDetector(
                 onDoubleTap: _fillArkivData,
-                child: Text('Register New Server'),
+                child: Text('Register WebDAV Server'),
               )
             : Text('Update WebDAV Settings'),
       ),
@@ -164,7 +164,7 @@ class _DavSettingsViewState extends State<DavSettingsView> {
                   controller: _serverUrlController,
                   validator: _urlValidator,
                   decoration: InputDecoration(
-                    labelText: 'webdav url',
+                    labelText: 'WebDAV url',
                     hintText: 'https://dav.example.com/dav',
                     // border: OutlineInputBorder(),
                   ),
@@ -314,7 +314,7 @@ class _DavSettingsViewState extends State<DavSettingsView> {
                         spacing: 16.0,
                         children: [
                           FilledButton.tonal(
-                            child: Text('Create Server'),
+                            child: Text('Create'),
                             onPressed: () async {
                               if (_formKey.currentState!.validate()) {
                                 widget.model
