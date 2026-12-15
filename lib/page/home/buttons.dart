@@ -4,7 +4,6 @@ import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:just_audio/just_audio.dart';
 import 'package:go_router/go_router.dart' show GoRouterHelper;
-import 'package:provider/provider.dart' show ReadContext;
 
 import '../../model/webdav.dart';
 import '../../util/constants.dart' show archiveUrl, librivoxUrl;
@@ -321,13 +320,23 @@ class SleepTimer extends StatefulWidget {
 class _SleepTimerState extends State<SleepTimer> {
   Timer? _timer;
   int remaining = 0;
+  bool _playing = false;
+  StreamSubscription? _sub;
+
+  @override
+  void initState() {
+    super.initState();
+    _sub = widget.player.playingStream.listen((event) {
+      setState(() => _playing = event);
+    });
+  }
 
   void _handleTimer() {
     if (_timer?.isActive != true) {
       // start timer with default timeout
       remaining = 30;
       _timer = Timer.periodic(
-        Duration(seconds: 1),
+        Duration(minutes: 1),
         (_) => setState(() {
           remaining = remaining - 1;
           if (remaining <= 0) {
@@ -357,6 +366,7 @@ class _SleepTimerState extends State<SleepTimer> {
   void dispose() {
     super.dispose();
     _timer?.cancel();
+    _sub?.cancel();
   }
 
   @override
@@ -366,7 +376,7 @@ class _SleepTimerState extends State<SleepTimer> {
         _timer?.isActive == true ? Text("$remaining") : SizedBox(),
         IconButton(
           icon: Icon(CupertinoIcons.moon_circle),
-          onPressed: _handleTimer,
+          onPressed: _playing ? _handleTimer : null,
         ),
       ],
     );
