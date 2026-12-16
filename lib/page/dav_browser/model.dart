@@ -215,7 +215,7 @@ class DavBrowserViewModel extends ChangeNotifier {
             category: pathSegs.elementAt(0),
             genre: pathSegs.elementAt(1),
             title: pathSegs.last,
-            author: pathSegs.firstWhere((e) => e.contains(' ')),
+            author: pathSegs.sublist(2).firstWhere((e) => e.contains(' ')),
             keywords: pathSegs.join(','),
             items: resourceItems,
             mediaTypes: mediaTypes,

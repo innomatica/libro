@@ -1,6 +1,6 @@
 // app info
 const appName = "Libro";
-const appVersion = "1.0.0+1";
+const appVersion = "1.0.1+2";
 const appId = 'ca.innomatic.libro';
 
 const developerWebsite = 'https://innomatic.ca';
