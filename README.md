@@ -10,15 +10,18 @@ Just navigate to the content page using the internal browser and it will let you
 
 It also recognises audio resources on WebDAV servers including NextCloud and ownCloud. You can also set up a simple self-hosted WebDAV server using Apache, Lighttpd, or Caddy as long as it supports OPTIONS and PROPFIND protocols.
 
-Directories must follow following structure:
+Directories must follow the following structure:
 
- `/category/genre/../author/(volume)/title/`
+ `/category/genre/(any number of keywords)/author/(optional volume)/title/`
+ 
+Note that all `(keywords)` must be a single word and `author` must NOT be a single word.
+According to this rule, followings are not recognized correctly
 
- where `volume` is optional but `author` must be at least two-word long. For example:
+ - `/Music/Classical/Ancient Music/John Doe/Gregorian Chant/`: use `Ancient_Music` instead
+ - `/Music/Classical/Ancient_Music/Anonymous/Gregorian Chant/`: use `Unknown Composer` instead
 
- - `/Audiobook/Contemporary/Crime/Jo Nesbo/Wolf Hour` is o.k.
- - `/Music/Ancient/Anonymous/Gregorian Chant/` is not
 
 # TODO
 
-* when registering resource, thumbnail can be stored locally
+* thumbnail empty when new book is added
+* 
