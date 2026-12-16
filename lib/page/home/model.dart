@@ -119,7 +119,11 @@ class HomeViewModel extends ChangeNotifier {
 
   Future deleteResource(Resource resource) async {
     try {
-      // TODO: stop player if currently playing
+      // currently playing
+      if (currentResourceId == resource.resourceId) {
+        // stop player first
+        await _player.stop();
+      }
       await _resourceRepo.deleteResource(resource);
       _resources.removeWhere((e) => e.resourceId == resource.resourceId);
       notifyListeners();
