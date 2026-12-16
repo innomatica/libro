@@ -42,6 +42,8 @@ class ThumbnailImage extends StatelessWidget {
             ? Opacity(
                 opacity: opacity,
                 child: FadeInImage(
+                  // force refresh cache when image provider changes
+                  key: ValueKey(image.hashCode),
                   placeholder: MemoryImage(placeholderImage),
                   fadeInDuration: Duration(milliseconds: 200),
                   fadeOutDuration: Duration(milliseconds: 50),
