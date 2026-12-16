@@ -22,7 +22,8 @@ class HomeViewModel extends ChangeNotifier {
   String _downloading = '';
 
   StreamSubscription? _subPlayerState;
-  // StreamSubscription? _subCurrentIndex;
+  // StreamSubscription? _subCurIdxState;
+  StreamSubscription? _subErrorState;
   StreamSubscription? _subSequenceState;
 
   final _resources = <Resource>[];
@@ -85,10 +86,13 @@ class HomeViewModel extends ChangeNotifier {
         }
       }
     });
-    // _subCurrentIndex = _player.currentIndexStream.listen((event) {
+    // _subCurIdxState = _player.currentIndexStream.listen((event) {
     //   _logger.fine('currentIndex:$event');
     //   notifyListeners();
     // });
+    _subErrorState = _player.errorStream.listen((event) {
+      _logger.warning('just audio error: $event, ${event.message}');
+    });
     _subSequenceState = _player.sequenceStateStream.listen((event) {
       _logger.fine('sequenceState:${event.currentIndex}');
       // _logger.fine('currentIndex:${event.currentIndex}');
@@ -103,7 +107,8 @@ class HomeViewModel extends ChangeNotifier {
     super.dispose();
     _player.dispose();
     _subPlayerState?.cancel();
-    // _subCurrentIndex?.cancel();
+    // _subCurIdxState?.cancel();
+    _subErrorState?.cancel();
     _subSequenceState?.cancel();
   }
 

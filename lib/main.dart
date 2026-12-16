@@ -8,7 +8,7 @@ import 'package:provider/provider.dart' show MultiProvider;
 import './util/dependencies.dart';
 import './util/router.dart';
 
-void main() async {
+Future<void> main() async {
   // set logger level and format
   if (kDebugMode) Logger.root.level = Level.ALL;
   Logger.root.onRecord.listen((record) {
