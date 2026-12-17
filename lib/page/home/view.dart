@@ -26,7 +26,12 @@ class HomeView extends StatelessWidget {
         listenable: model,
         builder: (context, _) {
           return ListView.builder(
-            padding: EdgeInsets.symmetric(horizontal: 8.0),
+            padding: EdgeInsets.only(
+              top: 8.0,
+              left: 8.0,
+              right: 8.0,
+              bottom: 80.0,
+            ),
             itemCount: model.resourceCount,
             itemBuilder: (context, index) {
               final item = model.resources.elementAt(index);

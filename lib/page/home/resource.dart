@@ -4,6 +4,7 @@ import 'package:libro/page/home/model.dart';
 
 import '../../model/resource.dart' show Resource, ResourceItem;
 import '../../util/helpers.dart' show getMimeIcon, getSourceIcon;
+import './buttons.dart' show AudioControl;
 
 class ResourceDialog extends StatefulWidget {
   final HomeViewModel model;
@@ -23,7 +24,10 @@ class _ResourceDialogState extends State<ResourceDialog> {
       appBar: AppBar(
         leading: IconButton(
           icon: Icon(CupertinoIcons.back),
-          onPressed: () => Navigator.of(context).pop(),
+          onPressed: () {
+            widget.model.load();
+            Navigator.of(context).pop();
+          },
         ),
         title: Text(widget.resource.author, overflow: TextOverflow.ellipsis),
         actions: [
@@ -56,7 +60,7 @@ class _ResourceDialogState extends State<ResourceDialog> {
         ],
       ),
       body: SingleChildScrollView(
-        padding: EdgeInsets.all(8.0),
+        padding: EdgeInsets.only(top: 8.0, left: 8.0, right: 8.0, bottom: 80.0),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.center,
           // spacing: 4,
@@ -102,10 +106,14 @@ class _ResourceDialogState extends State<ResourceDialog> {
                   children: widget.resource.items.map((e) {
                     return ItemTile(
                       item: e,
-                      callback: () => widget.model.playResource(
-                        widget.resource,
-                        index: e.index,
-                      ),
+                      callback: () {
+                        if (e.type?.primaryType == 'audio') {
+                          widget.model.playResource(
+                            widget.resource,
+                            index: e.index,
+                          );
+                        }
+                      },
                       playing:
                           widget.resource.resourceId ==
                               widget.model.currentResourceId &&
@@ -119,6 +127,8 @@ class _ResourceDialogState extends State<ResourceDialog> {
           ],
         ),
       ),
+      floatingActionButton: AudioControl(model: widget.model),
+      floatingActionButtonLocation: FloatingActionButtonLocation.centerFloat,
     );
   }
 }
