@@ -50,7 +50,7 @@ class HomeViewModel extends ChangeNotifier {
   Stream<Duration> get positionStream => _player.positionStream;
 
   Future<void> _init() async {
-    _subPlayerState = _player.playerStateStream.listen((event) {
+    _subPlayerState = _player.playerStateStream.listen((event) async {
       _logger.fine('playing: ${event.playing}');
       _logger.fine('process: ${event.processingState}');
       if (event.playing) {
@@ -58,13 +58,18 @@ class HomeViewModel extends ChangeNotifier {
           case ProcessingState.idle:
             break;
           case ProcessingState.buffering:
+            // 6. start seek
+            await _saveBookmark();
             break;
           case ProcessingState.loading:
             break;
           case ProcessingState.ready:
             // 4. start playing
+            // 7. end seek & start resume
             break;
+          // 8. end of audio
           case ProcessingState.completed:
+            await _handleCompleted();
             break;
         }
       } else {
@@ -80,6 +85,7 @@ class HomeViewModel extends ChangeNotifier {
           case ProcessingState.ready:
             // 3. source ready
             // 5. paused
+            await _saveBookmark();
             break;
           case ProcessingState.completed:
             break;
@@ -155,15 +161,13 @@ class HomeViewModel extends ChangeNotifier {
   }
 
   Future playResource(Resource resource, {int? index}) async {
-    // play or pause
-    // _logger.fine('resource: $resource, index:$index');
-    // _logger.fine('current: $currentResourceId, $currentItemIndex');
-
-    index =
-        index ??
-        (resource.resourceId == currentResourceId
-            ? (currentItemIndex ?? 0)
-            : 0);
+    // THIS IS NOT RELIABLE
+    //
+    // // if a resource is being played at the moment
+    // if (_player.playing) {
+    //   // save its bookmark first
+    //   await _saveBookmark();
+    // }
 
     // currently playing the same resource
     if (currentResourceId == resource.resourceId) {
@@ -172,7 +176,7 @@ class HomeViewModel extends ChangeNotifier {
         // toggle play and pause
         _player.playing ? await _player.pause() : await _player.play();
       } else {
-        // different item selected
+        // different item on the same resource selected
         await _player.seek(Duration.zero, index: index);
         await _player.play();
       }
@@ -180,8 +184,21 @@ class HomeViewModel extends ChangeNotifier {
       // new resource selected
       await _player.stop();
       final sources = await resource.getAudioSource();
-      // set initial index
-      await _player.setAudioSources(sources, initialIndex: index);
+      await _player.setAudioSources(sources);
+      // specific item was selected
+      if (index != null) {
+        // set initial index
+        await _player.seek(Duration.zero, index: index);
+      } else {
+        // item not selected but resouce has bookmark
+        if (resource.bookmark != null) {
+          // apply bookmark
+          await _player.seek(
+            Duration(seconds: resource.bookmark!.position),
+            index: resource.bookmark!.index,
+          );
+        }
+      }
       await _player.play();
     }
   }
@@ -194,4 +211,22 @@ class HomeViewModel extends ChangeNotifier {
   Future playPause() async =>
       _player.playing ? await _player.pause() : await _player.play();
   Future stop() async => await _player.stop();
+
+  Future _saveBookmark() async {
+    try {
+      final resource = _resources.firstWhere(
+        (e) => e.resourceId == currentResourceId,
+      );
+      if (_player.currentIndex != null) {
+        await resource.updateBookmark(
+          _player.currentIndex!,
+          _player.position.inSeconds,
+        );
+      }
+    } catch (e) {
+      _logger.warning('failed to save boomark: $e');
+    }
+  }
+
+  Future _handleCompleted() async {}
 }

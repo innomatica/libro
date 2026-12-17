@@ -334,6 +334,7 @@ class Resource {
   }
 
   Future<void> updateBookmark(int index, int position) async {
+    _logger.fine('updateBookmark: $index, $position');
     final bookmark = Bookmark(index: index, position: position);
     final db = await DatabaseService.instance;
     // final bmdata = {'bookmark': jsonEncode(bookmark.toMap())};
