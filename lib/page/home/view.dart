@@ -36,6 +36,9 @@ class HomeView extends StatelessWidget {
             itemBuilder: (context, index) {
               final item = model.resources.elementAt(index);
               final currentItem = model.currentResourceId == item.resourceId;
+              final subTitleStyle = TextStyle(
+                color: Theme.of(context).colorScheme.secondary.withAlpha(150),
+              );
               return ListTile(
                 onLongPress: () => showDialog(
                   context: context,
@@ -45,8 +48,12 @@ class HomeView extends StatelessWidget {
                 ),
                 onTap: () => model.playResource(item),
                 leading: ThumbnailImage(item.image, width: 60, height: 60),
-                title: Text(item.title),
-                subtitle: Text(item.author),
+                title: Text(
+                  item.title,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                ),
+                subtitle: Text(item.author, style: subTitleStyle),
                 selected: currentItem,
                 selectedColor: selectedColor,
                 selectedTileColor: selectedTileColor,
